@@ -2,9 +2,7 @@ package dev.logger.mixin;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -12,11 +10,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// Auto klik kiri untuk bar mining. F8 (saat bar tampil) = nyala/mati.
+// Auto klik kiri untuk bar mining. Untuk mematikan: keluarkan jar dari folder mods.
 @Mixin(ClientPacketListener.class)
 public class TitleLogMixin {
-    @Unique private static boolean aktif = true;
-    @Unique private static boolean f8Ditekan = false;
     @Unique private static long klikTerakhir = 0;
 
     @Inject(method = "setSubtitleText", at = @At("TAIL"))
@@ -25,17 +21,6 @@ public class TitleLogMixin {
         if (s.isEmpty() || s.charAt(0) != '\ue100') return;
         int penanda = s.indexOf('\ue101');
         if (penanda < 0) return;
-
-        Minecraft mc = Minecraft.getInstance();
-        boolean f8 = InputConstants.isKeyDown(InputConstants.KEY_F8);
-        if (f8 && !f8Ditekan) {
-            aktif = !aktif;
-            if (mc.player != null) {
-                mc.player.sendSystemMessage(Component.literal("Auto mining: " + (aktif ? "NYALA" : "MATI")));
-            }
-        }
-        f8Ditekan = f8;
-        if (!aktif) return;
 
         // cari karakter zona oranye, lalu jumlahkan jarak dari ujung zona ke penanda
         int lebar = 0;
