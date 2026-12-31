@@ -27,7 +27,7 @@ public class TitleLogMixin {
         if (penanda < 0) return;
 
         Minecraft mc = Minecraft.getInstance();
-        boolean f8 = InputConstants.isKeyDown(mc.getWindow(), InputConstants.KEY_F8);
+        boolean f8 = InputConstants.isKeyDown(InputConstants.KEY_F8);
         if (f8 && !f8Ditekan) {
             aktif = !aktif;
             if (mc.player != null) {
