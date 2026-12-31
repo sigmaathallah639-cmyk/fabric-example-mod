@@ -1,53 +1,62 @@
 package dev.logger.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-
-// Hanya mencatat title, subtitle, dan action bar. Tidak mengklik apa pun.
+// Auto klik kiri untuk bar mining. F8 (saat bar tampil) = nyala/mati.
 @Mixin(ClientPacketListener.class)
 public class TitleLogMixin {
-    @Inject(method = "setTitleText", at = @At("TAIL"))
-    private void logTitle(ClientboundSetTitleTextPacket packet, CallbackInfo ci) {
-        tulis("TITLE", packet.text());
-    }
+    @Unique private static boolean aktif = true;
+    @Unique private static boolean f8Ditekan = false;
+    @Unique private static long klikTerakhir = 0;
 
     @Inject(method = "setSubtitleText", at = @At("TAIL"))
-    private void logSubtitle(ClientboundSetSubtitleTextPacket packet, CallbackInfo ci) {
-        tulis("SUBTITLE", packet.text());
-    }
+    private void mining(ClientboundSetSubtitleTextPacket packet, CallbackInfo ci) {
+        String s = packet.text().getString();
+        if (s.isEmpty() || s.charAt(0) != '\ue100') return;
+        int penanda = s.indexOf('\ue101');
+        if (penanda < 0) return;
 
-    @Inject(method = "setActionBarText", at = @At("TAIL"))
-    private void logActionBar(ClientboundSetActionBarTextPacket packet, CallbackInfo ci) {
-        tulis("ACTIONBAR", packet.text());
-    }
-
-    @Unique
-    private static void tulis(String jenis, Component teks) {
-        StringBuilder out = new StringBuilder();
-        out.append(System.currentTimeMillis()).append(' ').append(jenis).append(' ');
-        for (char c : teks.toString().toCharArray()) {
-            if (c >= 32 && c < 127) out.append(c);
-            else out.append(String.format("\\u%04x", (int) c));
+        Minecraft mc = Minecraft.getInstance();
+        boolean f8 = InputConstants.isKeyDown(mc.getWindow(), InputConstants.KEY_F8);
+        if (f8 && !f8Ditekan) {
+            aktif = !aktif;
+            if (mc.player != null) {
+                mc.player.sendSystemMessage(Component.literal("Auto mining: " + (aktif ? "NYALA" : "MATI")));
+            }
         }
-        out.append('\n');
-        try {
-            Files.writeString(Path.of("title-log.txt"), out, StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (IOException ignored) {
+        f8Ditekan = f8;
+        if (!aktif) return;
+
+        // cari karakter zona oranye, lalu jumlahkan jarak dari ujung zona ke penanda
+        int lebar = 0;
+        int jarak = 0;
+        for (int i = 1; i < penanda; i++) {
+            char c = s.charAt(i);
+            if (c > '\ue101' && c < '\ue110') {
+                lebar = 12 * (c - '\ue100') - 20; // perkiraan: e105 = 40, e106 = 52
+                jarak = 0;
+            } else if (c >= '\ue210' && c <= '\ue21a') {
+                jarak -= 1 << (c - '\ue210');
+            } else if (c >= '\ue200' && c <= '\ue20a') {
+                jarak += 1 << (c - '\ue200');
+            }
+        }
+        if (lebar < 16) return;
+
+        long sekarang = System.currentTimeMillis();
+        if (jarak >= 6 - lebar && jarak <= -8 && sekarang - klikTerakhir > 700) {
+            klikTerakhir = sekarang;
+            KeyMapping.click(InputConstants.getKey("key.mouse.left"));
         }
     }
 }
