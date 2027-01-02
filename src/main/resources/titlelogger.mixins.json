@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "dev.logger.mixin",
-  "compatibilityLevel": "JAVA_25",
-  "client": ["TitleLogMixin"],
-  "injectors": { "defaultRequire": 1 }
-}
